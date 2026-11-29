@@ -8,14 +8,16 @@ Build the first "First Person Learner" mission: a bridge over a river between tw
 - Step 2: project, folders, README, MIT license, .gitignore. GitHub: https://github.com/AliBoyrati/first-person-learner (CI: headless import check).
 - Step 3: Blender 5.3 at /Applications/Blender.app; MCP `mcp-for-blender` registered for Claude Code; add-on enabled, connection tested.
 
-## In progress
-- All core features committed and pushed (latest 362155d): assets, player, world + villages, placement tool, solver (25 tests, CI), test run (cart, bending, collapse, result panel, F9/F10 demos).
-- Running: full gameplay review (reviewer); ox cart Blender asset (tools/blender_scripts/cart.py → assets/models/cart/ox_cart.glb, wheels separate objects).
+## Status
+Bridge mission prototype complete (Steps 1-5), committed and pushed. Play: open project, F5 (main scene = bridge mission). F9/F10 demo bridges.
 
-## Next steps
-1. Polish round from review + screenshots: hide build HUD during test/result, shrink key list, de-duplicate "R: reset" on result panel, wording "overloaded (over 100%)", swap primitive cart for ox_cart.glb (spin wheels).
-2. README: how to play, controls, the engineering behind it; screenshot in docs/.
-3. Final checks (tests, headless, screenshots), commit, push.
+## Ideas for next (not started)
+1. Scoring / rank: material used, peak stress vs design factor (0.4 utilization = real design limit), time.
+2. Rope: placeable rope lashings/handrails (asset exists, not used in gameplay).
+3. Trees and grass (need low-poly CC0 or scripted).
+4. Post buckling/crushing check; continuous-beam analysis.
+5. Bend the cart's physics contact with the visual sag (currently visual only).
+6. Fix agy headless permissions so gemini-worker reviews work.
 
 ## Decisions
 - River 6 m wide, shallow; posts in riverbed as mid supports.

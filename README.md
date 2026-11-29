@@ -18,7 +18,41 @@ Over time, First Person Learner grows into a living world where every job connec
 
 ## First mission: the bridge
 
-A river splits two small villages. Build a wooden bridge across it from beams, planks, posts and rope, then press **Test**: a weight crosses. If the design is too weak, the beams bend and the bridge collapses.
+A 6 m river splits two small villages. Build a timber bridge across it from beams, planks and posts, then press the red **Test** button: a loaded 1,500 kg ox cart drives across. If your design is too weak, the beams bend and snap, and the cart ends up in the river.
+
+![The ox cart crossing a player-built bridge](docs/images/bridge_test.jpg)
+
+The strength is real engineering, not guesswork. Beams are C24 softwood (EN 338), and the game uses the same beam formulas an engineer would, so the lessons carry over to real life:
+
+- **Tall side up is twice as strong** as the same beam laid flat.
+- **Shorter spans are much stronger.** Drive posts into the riverbed to shorten them.
+- **Put beams under the wheels.** Planks are thin, so a wheel between beams bends them a lot.
+
+See [docs/design/bridge_physics.md](docs/design/bridge_physics.md) for the formulas and the simplifications.
+
+![A bridge that failed, with the reason and a tip](docs/images/bridge_failed.jpg)
+
+### How to play
+
+| Key | Action |
+|---|---|
+| WASD, mouse | Walk and look |
+| Shift / Space | Sprint / jump |
+| 1–6 | Pick a beam (2, 3, 4 or 6 m), a plank or a post |
+| R (Shift+R) | Turn the piece 90° (15°) |
+| F | Flip a beam: tall or flat |
+| Mouse wheel | Raise or lower a post |
+| Click or E | Place the piece |
+| Right-click or X | Pick a piece back up |
+| E on the red button, or Enter | Start the test |
+| V | Show stress colours (green = fine, red = near breaking) |
+| Backspace | Stop the test |
+| R (after a test) | Reset and keep building |
+| H | Hide or show the key help |
+| F9 / F10 | Load a demo bridge that holds / one that breaks |
+| Esc | Free the mouse |
+
+During the test, the bar at the top shows how close the most stressed piece is to breaking. 100% means it breaks. The bending is drawn 20× larger than real so you can see it.
 
 ## Running the project
 
@@ -41,13 +75,15 @@ tools/godot/godot --headless --quit  # check the project loads without errors
 
 | Folder | What's in it |
 |---|---|
-| `scenes/` | Godot scenes (`.tscn`) |
-| `scripts/` | GDScript code |
+| `scenes/` | Godot scenes (`.tscn`). The bridge mission is `scenes/missions/bridge/bridge_mission.tscn`. |
+| `scripts/` | GDScript code: `player/`, `build/` (placing pieces), `structure/` (the timber engineering solver), `mission/` (the cart test), `world/` |
+| `tests/` | Unit tests. Run with `godot --headless --script tests/run_tests.gd` (after opening the project once). |
+| `shaders/` | Water and beam-bending shaders |
 | `assets/models/` | 3D models, exported as `.glb`, real-world scale in meters |
 | `assets/textures/` | Textures and materials |
 | `missions/` | Mission definitions |
 | `docs/` | Design notes and `CREDITS.md` for third-party assets |
-| `tools/` | Helper scripts, e.g. `tools/blender_scripts/` to regenerate assets |
+| `tools/` | Helper scripts. `tools/blender_scripts/` regenerates every model with headless Blender (see its README). |
 
 ## Contributing
 
