@@ -1,0 +1,109 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/terrain/river_terrain.glb" id="1_terrain"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
+[ext_resource type="Script" path="res://scripts/world/terrain_collision.gd" id="3_tcol"]
+[ext_resource type="Script" path="res://scripts/world/water.gd" id="4_water"]
+[ext_resource type="Script" path="res://scripts/world/world_bounds.gd" id="5_bounds"]
+[ext_resource type="Shader" path="res://shaders/water.gdshader" id="6_shader"]
+
+[sub_resource type="FastNoiseLite" id="Noise_a"]
+frequency = 0.02
+fractal_octaves = 3
+
+[sub_resource type="FastNoiseLite" id="Noise_b"]
+seed = 7
+frequency = 0.03
+fractal_octaves = 3
+
+[sub_resource type="NoiseTexture2D" id="NoiseTex_a"]
+width = 256
+height = 256
+seamless = true
+as_normal_map = true
+bump_strength = 6.0
+noise = SubResource("Noise_a")
+
+[sub_resource type="NoiseTexture2D" id="NoiseTex_b"]
+width = 256
+height = 256
+seamless = true
+as_normal_map = true
+bump_strength = 6.0
+noise = SubResource("Noise_b")
+
+[sub_resource type="ShaderMaterial" id="Water_mat"]
+render_priority = 0
+shader = ExtResource("6_shader")
+shader_parameter/normal_a = SubResource("NoiseTex_a")
+shader_parameter/normal_b = SubResource("NoiseTex_b")
+
+[sub_resource type="BoxShape3D" id="WaterBox"]
+size = Vector3(6, 0.6, 90)
+
+[sub_resource type="ProceduralSkyMaterial" id="Sky_mat"]
+sky_top_color = Color(0.25, 0.46, 0.78, 1)
+sky_horizon_color = Color(0.68, 0.76, 0.85, 1)
+ground_horizon_color = Color(0.68, 0.76, 0.85, 1)
+ground_bottom_color = Color(0.25, 0.3, 0.28, 1)
+
+[sub_resource type="Sky" id="Sky_1"]
+sky_material = SubResource("Sky_mat")
+
+[sub_resource type="Environment" id="Env_1"]
+background_mode = 2
+sky = SubResource("Sky_1")
+ambient_light_source = 3
+tonemap_mode = 3
+ssao_enabled = false
+ssil_enabled = false
+glow_enabled = false
+fog_enabled = true
+fog_light_color = Color(0.7, 0.78, 0.88, 1)
+fog_density = 0.004
+fog_aerial_perspective = 0.5
+fog_sky_affect = 0.3
+
+[node name="BridgeMission" type="Node3D"]
+
+[node name="Terrain" type="Node3D" parent="."]
+
+[node name="river_terrain" parent="Terrain" instance=ExtResource("1_terrain")]
+
+[node name="TerrainCollision" type="Node3D" parent="Terrain" node_paths=PackedStringArray("terrain_model")]
+script = ExtResource("3_tcol")
+terrain_model = NodePath("../river_terrain")
+
+[node name="Water" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+material_override = SubResource("Water_mat")
+script = ExtResource("4_water")
+
+[node name="WaterArea" type="Area3D" parent="." groups=["water"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.8, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WaterArea"]
+shape = SubResource("WaterBox")
+
+[node name="WorldBounds" type="Node3D" parent="."]
+script = ExtResource("5_bounds")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 20, 0)
+light_color = Color(1, 0.94, 0.82, 1)
+shadow_enabled = true
+directional_shadow_max_distance = 80.0
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_1")
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -8, 0.1, 2)
+
+[node name="VillageWest" type="Node3D" parent="."]
+
+[node name="VillageEast" type="Node3D" parent="."]
+
+[node name="BridgeSite" type="Marker3D" parent="."]
+
+[node name="BuildPieces" type="Node3D" parent="."]
