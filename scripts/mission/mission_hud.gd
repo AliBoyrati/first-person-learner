@@ -1,0 +1,34 @@
+class_name MissionHud
+extends CanvasLayer
+## Heads-up display for the bridge test: stress bar, cart distance, key help.
+
+@export var bridge_test: BridgeTest
+
+@onready var _bar: ProgressBar = %StressBar
+@onready var _stress_label: Label = %StressLabel
+@onready var _cart_label: Label = %CartLabel
+@onready var _bend_label: Label = %BendLabel
+@onready var _help_label: Label = %HelpLabel
+
+
+func _ready() -> void:
+	_help_label.text = "Enter or red button + E: start test    V: stress colours    R: reset\n" \
+			+ "F9: demo bridge that holds    F10: demo bridge that breaks"
+
+
+func _process(_delta: float) -> void:
+	if bridge_test == null:
+		return
+	var running: bool = bridge_test.state != BridgeTest.State.BUILDING
+	%TestBox.visible = running
+	if not running:
+		return
+	_bar.value = clampf(bridge_test.current_utilization, 0.0, 1.2) * 100.0
+	_stress_label.text = "Stress now %d%%   peak %d%%   (100%% = it breaks)" % [
+			roundi(bridge_test.current_utilization * 100.0),
+			roundi(bridge_test.peak_utilization * 100.0)]
+	if bridge_test.cart != null and is_instance_valid(bridge_test.cart):
+		var to_go: float = BridgeTest.TARGET_X - bridge_test.cart.global_position.x
+		_cart_label.text = "Cart: %.1f m to the far bank   time %d s" % [
+				maxf(to_go, 0.0), roundi(bridge_test.elapsed)]
+	_bend_label.text = "Bending shown %d times larger than real" % roundi(BridgeTest.EXAGGERATION)

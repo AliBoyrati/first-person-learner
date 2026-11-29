@@ -17,6 +17,11 @@ extends RigidBody3D
 const TALL: String = "tall"
 const FLAT: String = "flat"
 
+## Collision layers (named in project.godot): 1 terrain, 2 pieces, 3 cart, 4 player.
+const LAYER_PIECES: int = 2
+## A piece collides with terrain (1), other pieces (2), the cart (4) and the player (8).
+const MASK_PIECES: int = 1 | 2 | 4 | 8
+
 ## Which piece this is, e.g. "beam_4m" (see PieceCatalog).
 var piece_id: String = ""
 var kind: PieceCatalog.Kind = PieceCatalog.Kind.BEAM
@@ -35,6 +40,8 @@ func setup(p_piece_id: String, p_orientation: String = TALL) -> void:
 	# Frozen static: the piece does not fall or move, but still blocks the player.
 	freeze = true
 	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+	collision_layer = LAYER_PIECES
+	collision_mask = MASK_PIECES
 	add_to_group("build_pieces")
 
 	var size: Vector3 = PieceCatalog.get_size(piece_id)
@@ -86,3 +93,21 @@ func get_endpoints() -> Array[Vector3]:
 		return [global_position, global_position + global_basis.y * size.y]
 	var half: Vector3 = global_basis.x * (size.x / 2.0)
 	return [global_position - half, global_position + half]
+
+
+## Turns this piece into plain data for the StructureSolver.
+## `member_id` is any number that is unique among the members you build.
+## Beams and planks: the centre line and the side-view section (see
+## get_section). Posts: bottom and top, with the plan-view section.
+## A post counts as "driven" (a real support) when it is buried 0.5 m or more.
+func to_member(member_id: int) -> StructMember:
+	var ends: Array[Vector3] = get_endpoints()
+	var section: Vector2 = get_section()
+	if kind == PieceCatalog.Kind.POST:
+		var size: Vector3 = PieceCatalog.get_size(piece_id)
+		section = Vector2(size.x, size.z)
+	var member: StructMember = StructMember.create(
+			kind as StructMember.Kind, member_id, ends[0], ends[1],
+			section.x, section.y, driven_depth >= 0.5)
+	member.mass = mass
+	return member

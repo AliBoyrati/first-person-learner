@@ -1,0 +1,72 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/mission/mission_hud.gd" id="1_hud"]
+
+[node name="MissionHud" type="CanvasLayer"]
+script = ExtResource("1_hud")
+
+[node name="TestBox" type="PanelContainer" parent="."]
+visible = false
+unique_name_in_owner = true
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -330.0
+offset_top = 16.0
+offset_right = 330.0
+offset_bottom = 150.0
+grow_horizontal = 2
+
+[node name="Margin" type="MarginContainer" parent="TestBox"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="TestBox/Margin"]
+layout_mode = 2
+
+[node name="StressLabel" type="Label" parent="TestBox/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Stress"
+
+[node name="StressBar" type="ProgressBar" parent="TestBox/Margin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(620, 26)
+layout_mode = 2
+max_value = 120.0
+show_percentage = false
+
+[node name="CartLabel" type="Label" parent="TestBox/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Cart"
+
+[node name="BendLabel" type="Label" parent="TestBox/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Bending"
+
+[node name="Help" type="PanelContainer" parent="."]
+offset_left = 16.0
+offset_top = 190.0
+offset_right = 600.0
+offset_bottom = 264.0
+
+[node name="Margin" type="MarginContainer" parent="Help"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="HelpLabel" type="Label" parent="Help/Margin"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Help"

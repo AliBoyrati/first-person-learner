@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/models/terrain/river_terrain.glb" id="1_terrain"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
@@ -8,6 +8,12 @@
 [ext_resource type="Script" path="res://scripts/build/build_tool.gd" id="7_btool"]
 [ext_resource type="PackedScene" path="res://scenes/build/build_hud.tscn" id="8_hud"]
 [ext_resource type="Shader" path="res://shaders/water.gdshader" id="6_shader"]
+[ext_resource type="Script" path="res://scripts/mission/bridge_test.gd" id="9_test"]
+[ext_resource type="PackedScene" path="res://scenes/mission/test_button.tscn" id="10_button"]
+[ext_resource type="PackedScene" path="res://scenes/mission/mission_hud.tscn" id="11_mhud"]
+[ext_resource type="PackedScene" path="res://scenes/mission/result_panel.tscn" id="12_result"]
+[ext_resource type="PackedScene" path="res://scenes/world/village_west.tscn" id="13_vw"]
+[ext_resource type="PackedScene" path="res://scenes/world/village_east.tscn" id="14_ve"]
 
 [sub_resource type="FastNoiseLite" id="Noise_a"]
 frequency = 0.02
@@ -104,7 +110,11 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -8, 0.1, 2)
 
 [node name="VillageWest" type="Node3D" parent="."]
 
+[node name="village_west" parent="VillageWest" instance=ExtResource("13_vw")]
+
 [node name="VillageEast" type="Node3D" parent="."]
+
+[node name="village_east" parent="VillageEast" instance=ExtResource("14_ve")]
 
 [node name="BridgeSite" type="Marker3D" parent="."]
 
@@ -117,3 +127,18 @@ build_pieces = NodePath("../BuildPieces")
 
 [node name="BuildHud" parent="." node_paths=PackedStringArray("build_tool") instance=ExtResource("8_hud")]
 build_tool = NodePath("../BuildTool")
+
+[node name="TestButton" parent="." instance=ExtResource("10_button")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -7, 0, 2.5)
+
+[node name="BridgeTest" type="Node3D" parent="." node_paths=PackedStringArray("build_tool", "player", "test_button", "result_panel")]
+script = ExtResource("9_test")
+build_tool = NodePath("../BuildTool")
+player = NodePath("../Player")
+test_button = NodePath("../TestButton")
+result_panel = NodePath("../ResultPanel")
+
+[node name="MissionHud" parent="." node_paths=PackedStringArray("bridge_test") instance=ExtResource("11_mhud")]
+bridge_test = NodePath("../BridgeTest")
+
+[node name="ResultPanel" parent="." instance=ExtResource("12_result")]
