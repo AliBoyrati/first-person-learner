@@ -1,10 +1,12 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/models/terrain/river_terrain.glb" id="1_terrain"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
 [ext_resource type="Script" path="res://scripts/world/terrain_collision.gd" id="3_tcol"]
 [ext_resource type="Script" path="res://scripts/world/water.gd" id="4_water"]
 [ext_resource type="Script" path="res://scripts/world/world_bounds.gd" id="5_bounds"]
+[ext_resource type="Script" path="res://scripts/build/build_tool.gd" id="7_btool"]
+[ext_resource type="PackedScene" path="res://scenes/build/build_hud.tscn" id="8_hud"]
 [ext_resource type="Shader" path="res://shaders/water.gdshader" id="6_shader"]
 
 [sub_resource type="FastNoiseLite" id="Noise_a"]
@@ -107,3 +109,11 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -8, 0.1, 2)
 [node name="BridgeSite" type="Marker3D" parent="."]
 
 [node name="BuildPieces" type="Node3D" parent="."]
+
+[node name="BuildTool" type="Node3D" parent="." node_paths=PackedStringArray("player", "build_pieces")]
+script = ExtResource("7_btool")
+player = NodePath("../Player")
+build_pieces = NodePath("../BuildPieces")
+
+[node name="BuildHud" parent="." node_paths=PackedStringArray("build_tool") instance=ExtResource("8_hud")]
+build_tool = NodePath("../BuildTool")
