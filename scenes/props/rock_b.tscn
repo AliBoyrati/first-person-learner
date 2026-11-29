@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/village/rock_b.glb" id="1_model"]
+[ext_resource type="Shape3D" path="res://scenes/props/rock_b_shape.tres" id="2_shape"]
+
+
+[node name="rock_b" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+
+[node name="RockCollision" type="CollisionShape3D" parent="."]
+shape = ExtResource("2_shape")

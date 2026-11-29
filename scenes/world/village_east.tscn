@@ -1,0 +1,155 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/props/house_small_a.tscn" id="1_house_small_a"]
+[ext_resource type="PackedScene" path="res://scenes/props/house_small_b.tscn" id="2_house_small_b"]
+[ext_resource type="PackedScene" path="res://scenes/props/well.tscn" id="3_well"]
+[ext_resource type="PackedScene" path="res://scenes/props/crate.tscn" id="4_crate"]
+[ext_resource type="PackedScene" path="res://scenes/props/woodpile.tscn" id="5_woodpile"]
+[ext_resource type="PackedScene" path="res://scenes/props/rock_a.tscn" id="6_rock_a"]
+[ext_resource type="PackedScene" path="res://scenes/props/rock_b.tscn" id="7_rock_b"]
+[ext_resource type="PackedScene" path="res://scenes/props/boulder.tscn" id="8_boulder"]
+[ext_resource type="PackedScene" path="res://scenes/props/fence_2m.tscn" id="9_fence_2m"]
+[ext_resource type="PackedScene" path="res://scenes/props/fence_gate_1m.tscn" id="10_fence_gate_1m"]
+
+[node name="village_east" type="Node3D"]
+
+[node name="Houses" type="Node3D" parent="."]
+
+[node name="Well" type="Node3D" parent="."]
+
+[node name="SmallProps" type="Node3D" parent="."]
+
+[node name="Rocks" type="Node3D" parent="."]
+
+[node name="GardenSouth" type="Node3D" parent="."]
+
+[node name="GardenNorth" type="Node3D" parent="."]
+
+[node name="House1" parent="Houses" instance=ExtResource("1_house_small_a")]
+transform = Transform3D(0.99863, 0, 0.05234, 0, 1, 0, -0.05234, 0, 0.99863, 13, 0, -7.8)
+
+[node name="House2" parent="Houses" instance=ExtResource("2_house_small_b")]
+transform = Transform3D(-0.99756, 0, 0.06976, 0, 1, 0, -0.06976, 0, -0.99756, 24, 0, 8.8)
+
+[node name="House3" parent="Houses" instance=ExtResource("1_house_small_a")]
+transform = Transform3D(0.99756, 0, -0.06976, 0, 1, 0, 0.06976, 0, 0.99756, 25.5, 0, -8.0)
+
+[node name="Well" parent="Well" instance=ExtResource("3_well")]
+transform = Transform3D(0.0, 0, 1.0, 0, 1, 0, -1.0, 0, 0.0, 16, 0, 3.6)
+
+[node name="Crate" parent="SmallProps" instance=ExtResource("4_crate")]
+transform = Transform3D(0.98481, 0, 0.17365, 0, 1, 0, -0.17365, 0, 0.98481, 11.5, 0, -4.4)
+
+[node name="Woodpile" parent="SmallProps" instance=ExtResource("5_woodpile")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 28.2, 0, -4.5)
+
+[node name="Crate2" parent="SmallProps" instance=ExtResource("4_crate")]
+transform = Transform3D(0.90631, 0, 0.42262, 0, 1, 0, -0.42262, 0, 0.90631, 19.2, 0, 5.6)
+
+[node name="RockA1" parent="Rocks" instance=ExtResource("6_rock_a")]
+transform = Transform3D(0.93969, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.93969, 5.6, 0, 6.8)
+
+[node name="RockB1" parent="Rocks" instance=ExtResource("7_rock_b")]
+transform = Transform3D(0.34202, 0, 0.93969, 0, 1, 0, -0.93969, 0, 0.34202, 6.4, 0, -7.0)
+
+[node name="Boulder1" parent="Rocks" instance=ExtResource("8_boulder")]
+transform = Transform3D(0.81915, 0, 0.57358, 0, 1, 0, -0.57358, 0, 0.81915, 6.4, 0, 10.0)
+
+[node name="RockA2" parent="Rocks" instance=ExtResource("6_rock_a")]
+transform = Transform3D(0.76604, 0, -0.64279, 0, 1, 0, 0.64279, 0, 0.76604, 6.0, 0, -9.5)
+
+[node name="RockB2" parent="Rocks" instance=ExtResource("7_rock_b")]
+transform = Transform3D(-0.34202, 0, 0.93969, 0, 1, 0, -0.93969, 0, -0.34202, 7.0, 0, -13.0)
+
+[node name="RockA3" parent="Rocks" instance=ExtResource("6_rock_a")]
+transform = Transform3D(0.99619, 0, 0.08716, 0, 1, 0, -0.08716, 0, 0.99619, 17.8, 0, 5.8)
+
+[node name="Panel1" parent="GardenSouth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 12.0, 0, -12.0)
+
+[node name="Panel2" parent="GardenSouth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 14.0, 0, -12.0)
+
+[node name="Panel3" parent="GardenSouth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 16.0, 0, -12.0)
+
+[node name="Panel4" parent="GardenSouth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 18.0, 0, -12.0)
+
+[node name="Gate5" parent="GardenSouth" instance=ExtResource("10_fence_gate_1m")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 20.0, 0, -12.0)
+
+[node name="Panel6" parent="GardenSouth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 12.0, 0, -18.0)
+
+[node name="Panel7" parent="GardenSouth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 14.0, 0, -18.0)
+
+[node name="Panel8" parent="GardenSouth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 16.0, 0, -18.0)
+
+[node name="Panel9" parent="GardenSouth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 18.0, 0, -18.0)
+
+[node name="Gate10" parent="GardenSouth" instance=ExtResource("10_fence_gate_1m")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 20.0, 0, -18.0)
+
+[node name="Panel11" parent="GardenSouth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(0.0, 0, 1.0, 0, 1, 0, -1.0, 0, 0.0, 12.0, 0, -12.0)
+
+[node name="Panel12" parent="GardenSouth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(0.0, 0, 1.0, 0, 1, 0, -1.0, 0, 0.0, 12.0, 0, -14.0)
+
+[node name="Panel13" parent="GardenSouth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(0.0, 0, 1.0, 0, 1, 0, -1.0, 0, 0.0, 12.0, 0, -16.0)
+
+[node name="Panel14" parent="GardenSouth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(0.0, 0, 1.0, 0, 1, 0, -1.0, 0, 0.0, 21.0, 0, -12.0)
+
+[node name="Panel15" parent="GardenSouth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(0.0, 0, 1.0, 0, 1, 0, -1.0, 0, 0.0, 21.0, 0, -14.0)
+
+[node name="Panel16" parent="GardenSouth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(0.0, 0, 1.0, 0, 1, 0, -1.0, 0, 0.0, 21.0, 0, -16.0)
+
+[node name="Panel1" parent="GardenNorth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 22.0, 0, 13.0)
+
+[node name="Panel2" parent="GardenNorth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 24.0, 0, 13.0)
+
+[node name="Panel3" parent="GardenNorth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 26.0, 0, 13.0)
+
+[node name="Gate4" parent="GardenNorth" instance=ExtResource("10_fence_gate_1m")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 28.0, 0, 13.0)
+
+[node name="Panel5" parent="GardenNorth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 22.0, 0, 19.0)
+
+[node name="Panel6" parent="GardenNorth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 24.0, 0, 19.0)
+
+[node name="Panel7" parent="GardenNorth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 26.0, 0, 19.0)
+
+[node name="Gate8" parent="GardenNorth" instance=ExtResource("10_fence_gate_1m")]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 28.0, 0, 19.0)
+
+[node name="Panel9" parent="GardenNorth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(0.0, 0, -1.0, 0, 1, 0, 1.0, 0, 0.0, 22.0, 0, 13.0)
+
+[node name="Panel10" parent="GardenNorth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(0.0, 0, -1.0, 0, 1, 0, 1.0, 0, 0.0, 22.0, 0, 15.0)
+
+[node name="Panel11" parent="GardenNorth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(0.0, 0, -1.0, 0, 1, 0, 1.0, 0, 0.0, 22.0, 0, 17.0)
+
+[node name="Panel12" parent="GardenNorth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(0.0, 0, -1.0, 0, 1, 0, 1.0, 0, 0.0, 29.0, 0, 13.0)
+
+[node name="Panel13" parent="GardenNorth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(0.0, 0, -1.0, 0, 1, 0, 1.0, 0, 0.0, 29.0, 0, 15.0)
+
+[node name="Panel14" parent="GardenNorth" instance=ExtResource("9_fence_2m")]
+transform = Transform3D(0.0, 0, -1.0, 0, 1, 0, 1.0, 0, 0.0, 29.0, 0, 17.0)
