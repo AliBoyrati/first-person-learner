@@ -1,0 +1,21 @@
+# Godot 4 cache and generated files
+.godot/
+/android/
+
+# Exported builds
+/build/
+*.tmp
+
+# Local Godot binary (each contributor downloads their own, see README)
+/tools/godot/
+
+# Blender backup files
+*.blend1
+*.blend2
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
