@@ -1,0 +1,28 @@
+# Checks that the Godot project loads and imports without errors.
+# Runs on every push and pull request.
+name: Godot check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  headless-import:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: "4.7.2"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Godot
+        run: |
+          curl -sL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+
+      - name: Import project and fail on errors
+        run: |
+          ./godot --headless --editor --quit 2>&1 | tee godot.log
+          if grep -E "ERROR|SCRIPT ERROR" godot.log; then
+            echo "Godot reported errors"; exit 1
+          fi
