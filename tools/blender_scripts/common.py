@@ -74,14 +74,16 @@ def uv_offset(seed_name):
     return rng.random(), rng.random()
 
 
-def make_material(asset_id, double_sided=False):
+def make_material(asset_id, double_sided=False, arm=False):
     """Build a Principled BSDF material from a texture folder.
 
     double_sided=False turns on backface culling (glTF "doubleSided": false):
     closed meshes never show their insides, which is cheaper to draw.
 
     Needs <id>_diff_1k.jpg, <id>_nor_gl_1k.jpg and <id>_rough_1k.jpg
-    (see fetch_textures.py). Nodes are found by type, never by name,
+    (see fetch_textures.py). Poly Haven *models* (rocks.py) ship one packed
+    "arm" map instead of a roughness map: pass arm=True and the roughness
+    (green channel) and metalness (blue channel) are read from <id>_arm_1k.jpg. Nodes are found by type, never by name,
     because node names change with the Blender UI language.
     """
     material = bpy.data.materials.new(asset_id)
@@ -96,14 +98,34 @@ def make_material(asset_id, double_sided=False):
         return node
 
     diffuse = image_node("diff", True)
-    roughness = image_node("rough", False)
+    roughness = image_node("arm" if arm else "rough", False)
     normal_image = image_node("nor_gl", False)
     normal_map = nodes.new("ShaderNodeNormalMap")  # turns the image into a normal
 
     links.new(diffuse.outputs["Color"], bsdf.inputs["Base Color"])
-    links.new(roughness.outputs["Color"], bsdf.inputs["Roughness"])
+    if arm:
+        # arm = Ambient occlusion (R), Roughness (G), Metalness (B)
+        split = nodes.new("ShaderNodeSeparateColor")
+        links.new(roughness.outputs["Color"], split.inputs["Color"])
+        links.new(split.outputs["Green"], bsdf.inputs["Roughness"])
+        links.new(split.outputs["Blue"], bsdf.inputs["Metallic"])
+    else:
+        links.new(roughness.outputs["Color"], bsdf.inputs["Roughness"])
     links.new(normal_image.outputs["Color"], normal_map.inputs["Color"])
     links.new(normal_map.outputs["Normal"], bsdf.inputs["Normal"])
+    return material
+
+
+def make_plain_material(name, color, roughness=0.5):
+    """A material with a single color and no texture (dark glass, water...).
+
+    color is (r, g, b) in linear 0..1. Single sided, like make_material.
+    """
+    material = bpy.data.materials.new(name)
+    material.use_backface_culling = True
+    bsdf = next(n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+    bsdf.inputs["Roughness"].default_value = roughness
     return material
 
 
@@ -125,7 +147,7 @@ def bevel_all_edges(bm, width):
                     affect="EDGES")
 
 
-def apply_box_uvs(bm, tile_size, grain_axis=0, seed_name=None):
+def apply_box_uvs(bm, tile_size, grain_axis=0, seed_name=None, faces=None):
     """Real-world box UV projection: 1 texture tile = tile_size meters.
 
     Each face is projected along its dominant normal axis (like a cube
@@ -135,10 +157,11 @@ def apply_box_uvs(bm, tile_size, grain_axis=0, seed_name=None):
     grain_axis: 0 = X, 1 = Y, 2 = Z. The texture's grain runs along its V
     direction, so we point V along this model axis on the faces that contain it.
     seed_name: if given, shift the UVs by a repeatable random amount (see uv_offset).
+    faces: only these faces (default: every face), so one mesh can mix materials.
     """
     uv_layer = bm.loops.layers.uv.verify()
     offset_u, offset_v = uv_offset(seed_name) if seed_name else (0.0, 0.0)
-    for face in bm.faces:
+    for face in (faces if faces is not None else bm.faces):
         n = face.normal
         dominant = max(range(3), key=lambda i: abs(n[i]))
         a, b = [i for i in range(3) if i != dominant]  # the two in-plane axes
@@ -148,6 +171,31 @@ def apply_box_uvs(bm, tile_size, grain_axis=0, seed_name=None):
             co = loop.vert.co
             loop[uv_layer].uv = (co[u_axis] / tile_size + offset_u,
                                  co[v_axis] / tile_size + offset_v)
+
+
+def apply_slope_uvs(bm, tile_size, seed_name=None, faces=None):
+    """Real-world UVs for faces that slope around the X axis (gable roofs).
+
+    U runs along X (the ridge). V runs "up the slope": the in-plane direction
+    perpendicular to X, pointing upward. Rows of tiles therefore stay parallel
+    to the ridge and never skew. Faces facing along X (the gable ends of a roof
+    slab) are mapped from the side (U = Y, V = Z).
+    """
+    uv_layer = bm.loops.layers.uv.verify()
+    offset_u, offset_v = uv_offset(seed_name) if seed_name else (0.0, 0.0)
+    for face in (faces if faces is not None else bm.faces):
+        n = face.normal
+        if abs(n.x) <= 0.7:
+            v_dir = n.cross(Vector((1, 0, 0))).normalized()
+            if v_dir.z < -1e-6 or (abs(v_dir.z) <= 1e-6 and v_dir.y < 0):
+                v_dir = -v_dir
+        for loop in face.loops:
+            co = loop.vert.co
+            if abs(n.x) > 0.7:
+                u, v = co.y, co.z
+            else:
+                u, v = co.x, co.dot(v_dir)
+            loop[uv_layer].uv = (u / tile_size + offset_u, v / tile_size + offset_v)
 
 
 def build_tube(points, radii, sides, tile_size, ref_axis=(0, 0, 1), seed_name=None):

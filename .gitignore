@@ -19,3 +19,10 @@ Thumbs.db
 *.swp
 .vscode/
 .idea/
+
+# Downloaded Poly Haven model files (rocks.py cache)
+/tools/blender_scripts/.cache/
+
+# Python bytecode
+__pycache__/
+*.pyc

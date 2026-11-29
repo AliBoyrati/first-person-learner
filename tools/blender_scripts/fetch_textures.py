@@ -31,6 +31,11 @@ TEXTURES = {
     "brown_mud_02": "Terrain: muddy river banks",
     "river_small_rocks": "Terrain: pebbles on the riverbed",
     "stony_dirt_path": "Terrain: dirt path to the bridge",
+    # Village houses (village.py)
+    "white_stucco": "Village: whitewashed plaster house walls",
+    "rough_block_wall": "Village: stone walls, plinths, well and chimneys",
+    "clay_roof_tiles": "Village: clay tile roofs",
+    "roof_slates_02": "Village: slate shingle roof of the stone house",
 }
 
 # Map label in our file names -> key in the Poly Haven "files" API response
@@ -91,20 +96,29 @@ def fetch_texture(asset_id):
 
 BEGIN_MARK = "<!-- BEGIN GENERATED: Poly Haven textures -->"
 END_MARK = "<!-- END GENERATED -->"
+# The models section (written by rocks.py) has its own markers, so the two
+# scripts never overwrite each other's table.
+MODELS_BEGIN_MARK = "<!-- BEGIN GENERATED: Poly Haven models -->"
+MODELS_END_MARK = "<!-- END GENERATED MODELS -->"
 
 
-def write_credits(rows):
-    """Update the generated table in docs/CREDITS.md from (id, use, authors) rows.
+def write_credits(rows, kind="textures"):
+    """Update a generated table in docs/CREDITS.md from (id, use, authors) rows.
 
+    kind is "textures" (written by this script) or "models" (written by rocks.py).
     Only the text between the BEGIN/END markers is replaced, so credits added
     by hand elsewhere in the file survive. If the file has no markers yet,
     the generated section is appended.
     """
+    if kind == "models":
+        begin, end, script = MODELS_BEGIN_MARK, MODELS_END_MARK, "rocks.py"
+    else:
+        begin, end, script = BEGIN_MARK, END_MARK, "fetch_textures.py"
     lines = [
-        BEGIN_MARK,
-        "<!-- Written by tools/blender_scripts/fetch_textures.py. Do not edit by hand. -->",
+        begin,
+        f"<!-- Written by tools/blender_scripts/{script}. Do not edit by hand. -->",
         "",
-        "## Poly Haven textures",
+        f"## Poly Haven {kind}",
         "",
         # Poly Haven publishes everything under CC0, so every row is CC0.
         "All Poly Haven assets are CC0 (public domain), so the license is always CC0.",
@@ -115,7 +129,7 @@ def write_credits(rows):
     for asset_id, use, authors in rows:
         url = f"https://polyhaven.com/a/{asset_id}"
         lines.append(f"| {asset_id} | {use} | <{url}> | {', '.join(authors)} | CC0 |")
-    lines.append(END_MARK)
+    lines.append(end)
     section = "\n".join(lines)
 
     if os.path.exists(CREDITS_FILE):
@@ -123,13 +137,13 @@ def write_credits(rows):
             text = f.read()
     else:
         text = "# Credits\n\n"
-    if BEGIN_MARK in text and END_MARK in text:
-        start = text.index(BEGIN_MARK)
-        end = text.index(END_MARK) + len(END_MARK)
-        text = text[:start] + section + text[end:]
+    if begin in text and end in text:
+        start = text.index(begin)
+        stop = text.index(end) + len(end)
+        text = text[:start] + section + text[stop:]
     else:
         # First run with markers. Drop the older, fully generated table if present.
-        if "| Asset | Used for |" in text:
+        if kind == "textures" and "| Asset | Used for |" in text:
             text = "# Credits\n\n"
         text = text.rstrip("\n") + "\n\n" + section + "\n"
     with open(CREDITS_FILE + ".part", "w") as f:
