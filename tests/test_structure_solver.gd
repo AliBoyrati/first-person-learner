@@ -78,7 +78,9 @@ func test_a_wheels_over_beams() -> void:
 	# Equilibrium: members + all 4 wheels end up in the ground.
 	var expected: float = _total_mass(members) * Timber.GRAVITY + 1500.0 * Timber.GRAVITY
 	check_rel(result["ground_reaction_n"], expected, 1e-6, "ground reaction = total weight")
-	check(solver.total_load_path_ok(Vector3(0.0, 0.5, 0.0)), "load path ok under cart")
+	check(solver.total_load_path_ok(Vector3(0.0, 0.24, 0.0)), "load path ok under cart")
+	check(not solver.total_load_path_ok(Vector3(0.0, 0.5, 0.0)), "cart too high above the deck")
+	check(solver.total_load_path_ok(Vector3(0.0, 0.5, 0.0), true), "height ignored on request")
 	check(not solver.total_load_path_ok(Vector3(0.0, 0.5, 3.0)), "no deck beside the bridge")
 
 
@@ -180,7 +182,7 @@ func test_e_plank_between_beams() -> void:
 			Vector3(0.0, 0.25, 0.7), 0.3, 0.1)
 	members.append(plank)
 	var solver := _make(members, _banks(1.9))
-	solver.solve(Vector3(0.0, 0.5, 0.0), 1000.0)
+	solver.solve(Vector3(0.0, 0.3, 0.0), 1000.0)  # wheel height = plank top (0.3)
 	# Plank 1.4 m, supports at 0.2 and 1.2 m (beams 1.0 m apart), load at 0.7 m.
 	var p: float = 1000.0 * Timber.GRAVITY
 	var w: float = plank.mass * Timber.GRAVITY / 1.4
@@ -203,6 +205,166 @@ func test_f_tall_vs_flat_ratio() -> void:
 		var beam := _beam(1, -2.0, 2.0, 0.0, dims.x, dims.y)
 		var members: Array[StructMember] = [beam]
 		var solver := _make(members, _banks(1.9))
-		solver.solve(Vector3(0.0, 0.5, 0.0), 1000.0)
+		solver.solve(Vector3(0.0, dims.y, 0.0), 1000.0)  # at the beam top
 		results.append(beam.utilization)
 	check_rel(results[1] / results[0], 2.0, 0.01, "flat/tall utilization ratio")
+
+
+# --- n == 1 support, tipping, uplift ---------------------------------------
+
+func _pivot_beam(driven_post: bool = true) -> Array[StructMember]:
+	# 4 m beam (0.1 x 0.2) balanced on ONE driven post under its centre.
+	var beam := _beam(1, -2.0, 2.0, 0.0, 0.1, 0.2)
+	var post := StructMember.create(POST, 2, Vector3(0.0, -1.0, 0.0), Vector3(0.0, 0.0, 0.0),
+			0.15, 0.15, driven_post)
+	var members: Array[StructMember] = [beam, post]
+	return members
+
+
+func _two_loads(x0: float, f0: float, x1: float, f1: float) -> Array[Dictionary]:
+	var loads: Array[Dictionary] = [
+		{"position": Vector3(x0, 0.2, 0.0), "force": f0},
+		{"position": Vector3(x1, 0.2, 0.0), "force": f1}]
+	return loads
+
+
+func test_g_single_support_balanced_is_checked() -> void:
+	var members := _pivot_beam()
+	var solver := _make(members, _banks(10.0))
+	# Equal loads P = 2000 N at x = +-1: centroid over the post, it balances.
+	# Cantilevers of e = 2 m: M = P*1 + w e^2/2 = 2000 + 82.4*2 = 2164.8 N*m
+	# (w = 0.1*0.2*420*9.81 = 82.4 N/m), sigma = 3.247 MPa, utilization 0.1353.
+	var result: Dictionary = solver.solve_loads(_two_loads(-1.0, 2000.0, 1.0, 2000.0))
+	var w: float = members[0].mass * Timber.GRAVITY / 4.0
+	var expected: float = (2000.0 * 1.0 + w * 2.0 * 2.0 / 2.0) / (0.1 * 0.2 * 0.2 / 6.0) / Timber.F_M_K
+	check(members[0].supported, "balanced beam stands")
+	check_near(members[0].utilization, expected, 1e-9, "single-support cantilever utilization")
+	check_near(members[0].utilization, 0.1353, 0.0005, "about 0.135")
+	check((result["unsupported_wheels"] as Array).is_empty(), "wheels carried")
+	var total: float = (members[0].mass + members[1].mass) * Timber.GRAVITY + 4000.0
+	check_rel(result["ground_reaction_n"], total, 1e-9, "all weight reaches the ground via the post")
+	check_near(members[1].axial_load, total, 1e-6, "post carries everything")
+
+
+func test_g2_single_support_heavy_cantilever_breaks() -> void:
+	var members := _pivot_beam()
+	var solver := _make(members, _banks(10.0))
+	# 30 kN each side: M = 30000 + 165 -> sigma 45 MPa -> fails (not util 0).
+	var result: Dictionary = solver.solve_loads(_two_loads(-1.0, 30000.0, 1.0, 30000.0))
+	check(members[0].failed, "overloaded cantilevers break the beam")
+	check(members[0].utilization > 1.5, "utilization reported, got %s" % members[0].utilization)
+	check((result["failed_ids"] as Array).has(1), "reported")
+
+
+func test_g3_off_centre_load_tips_single_support() -> void:
+	var members := _pivot_beam()
+	var solver := _make(members, _banks(10.0))
+	# One 500 N load at x = 1.9 on a beam balanced at x = 0: it tips and falls.
+	var result: Dictionary = solver.solve_loads(_two_loads(1.9, 500.0, 1.9, 0.0))
+	check(not members[0].supported, "tipped beam is unsupported")
+	check("tips" in members[0].unsupported_reason, "reason says tips: '%s'" % members[0].unsupported_reason)
+	check((result["unsupported_ids"] as Array).has(1), "reported unsupported")
+	check((result["unsupported_wheels"] as Array).size() == 2, "both wheels fall with the beam")
+
+
+func test_h_wheel_far_below_deck_is_unsupported() -> void:
+	var members: Array[StructMember] = [_beam(1, -2.0, 2.0, 0.0, 0.1, 0.2)]
+	var solver := _make(members, _banks(1.9))
+	var loads: Array[Dictionary] = [
+		{"position": Vector3(0.0, -5.0, 0.0), "force": 1000.0},   # far below
+		{"position": Vector3(0.0, 0.2, 0.0), "force": 1000.0},    # on the beam top
+		{"position": Vector3(0.0, 1.0, 0.0), "force": 1000.0}]    # flying
+	var result: Dictionary = solver.solve_loads(loads)
+	check((result["unsupported_wheels"] as Array) == [0, 2], "only wheel 1 is carried: %s" % [result["unsupported_wheels"]])
+	check_near(result["ground_reaction_n"], members[0].mass * Timber.GRAVITY + 1000.0, 1e-6, "only 1000 N added")
+
+
+func test_i_uplift_nailed_vs_loose_plank() -> void:
+	# Plank on beams z = +-0.3 with ONE wheel on an overhang only: the far
+	# support would lift off (R = -P*0.3/0.6 + weight < 0).
+	var members := _bridge_with_planks(0.3)
+	var solver := _make(members, _banks(1.9))
+	var plank: StructMember = members[2 + 6]
+	var loads: Array[Dictionary] = [{"position": Vector3(-0.7, 0.24, -0.6), "force": 3679.0}]
+	# Nailed (default): the nails hold it down, the wheel is carried and the
+	# overhang is checked as a cantilever: M = 3679*0.3 + w*0.6^2/2 -> ~0.87.
+	var result: Dictionary = solver.solve_loads(loads)
+	check(solver.planks_nailed, "nailed by default")
+	check(plank.supported and not plank.failed, "nailed plank stays")
+	check((result["unsupported_wheels"] as Array).is_empty(), "wheel carried")
+	check_near(plank.utilization, 0.867, 0.002, "cantilever check still applies")
+	# Loose planks tip and the wheel falls.
+	solver.planks_nailed = false
+	result = solver.solve_loads(loads)
+	check(not plank.supported, "loose plank lifts and falls")
+	check("tips" in plank.unsupported_reason, "reason: '%s'" % plank.unsupported_reason)
+	check((result["unsupported_ids"] as Array).has(plank.id), "reported")
+	check((result["unsupported_wheels"] as Array) == [0], "wheel has nothing left to stand on")
+	# Loose, but balanced by a second wheel on the other overhang: it stays.
+	var both: Array[Dictionary] = [
+		{"position": Vector3(-0.7, 0.24, -0.6), "force": 3679.0},
+		{"position": Vector3(-0.7, 0.24, 0.6), "force": 3679.0}]
+	solver.solve_loads(both)
+	check(plank.supported, "balanced loose plank stands")
+	# Beams on posts/ground still tip even with nailed planks (see test g3).
+
+
+func test_j_vertical_or_tilted_beam_rejected() -> void:
+	var tall := StructMember.create(BEAM, 1, Vector3(0.0, -1.0, 0.0), Vector3(0.0, 1.0, 0.0), 0.1, 0.2)
+	var steep := StructMember.create(BEAM, 2, Vector3(-2.0, 0.0, 1.0), Vector3(2.0, 1.5, 1.0), 0.1, 0.2)
+	var ground: Callable = func(p: Vector3) -> bool: return p.y <= 0.5
+	var members: Array[StructMember] = [tall, steep]
+	var solver := _make(members, ground)
+	var loads: Array[Dictionary] = [
+		{"position": Vector3(0.0, 1.1, 0.0), "force": 1000.0},
+		{"position": Vector3(0.0, 0.85, 1.0), "force": 1000.0}]
+	var result: Dictionary = solver.solve_loads(loads)
+	check(not tall.supported and "vertical" in tall.unsupported_reason, "vertical beam: '%s'" % tall.unsupported_reason)
+	check(not steep.supported and "tilted" in steep.unsupported_reason, "20 degree beam: '%s'" % steep.unsupported_reason)
+	check((result["unsupported_wheels"] as Array) == [0, 1], "neither captures a wheel")
+	check(not solver.total_load_path_ok(Vector3(0.0, 1.1, 0.0)), "no load path")
+
+
+func test_k_repeat_solves_and_failures_are_not_latched() -> void:
+	var members := _bridge_with_planks(0.3)
+	var solver := _make(members, _banks(1.9))
+	var plank: StructMember = members[2 + 6]
+	var light: Array[Dictionary] = CartLoads.wheel_loads(Vector3(0.0, 0.24, 0.0), Vector3.RIGHT, 1500.0)
+	var heavy: Array[Dictionary] = CartLoads.wheel_loads(Vector3(0.0, 0.24, 0.0), Vector3.RIGHT, 2000.0)
+	solver.solve_loads(light)
+	var first: float = plank.utilization
+	var heavy_result: Dictionary = solver.solve_loads(heavy)
+	check(plank.failed, "heavy cart breaks the plank")
+	check((heavy_result["latched_failed_ids"] as Array).has(plank.id), "latched")
+	var again: Dictionary = solver.solve_loads(light)
+	check(not plank.failed, "light cart: intact structure again")
+	check_near(plank.utilization, first, 1e-12, "same utilization as the first light solve")
+	check((again["failed_ids"] as Array).is_empty(), "nothing failed now")
+	check((again["latched_failed_ids"] as Array).has(plank.id), "but the break is still latched")
+	solver.reset_failures()
+	check((solver.solve_loads(light)["latched_failed_ids"] as Array).is_empty(), "reset clears the latch")
+
+
+func test_l_mark_dirty_rebuilds() -> void:
+	var beam := _beam(1, -2.0, 2.0, 0.0, 0.1, 0.2)
+	var members: Array[StructMember] = [beam]
+	var solver := _make(members, _banks(1.9))
+	solver.solve(Vector3(0.0, 0.2, 0.0), 100.0)
+	check(beam.supported, "stands on both banks")
+	beam.end.x = 0.0  # shortened: no longer reaches the east bank
+	beam.compute_mass()
+	solver.mark_dirty()
+	solver.solve(Vector3(0.0, 0.2, 0.0), 100.0)
+	check(not beam.supported, "after mark_dirty the new geometry is used")
+
+
+func test_m_post_beats_ground_when_merged() -> void:
+	# Beam end on the east bank (x >= 3) and a driven post right at x = 3:
+	# the two supports merge and the post (the stronger kind) wins.
+	var beam := _beam(1, -1.0, 4.0, 0.0, 0.1, 0.2)
+	var post := StructMember.create(POST, 2, Vector3(-0.5, -1.0, 0.0), Vector3(-0.5, 0.0, 0.0), 0.1, 0.1, true)
+	var post2 := StructMember.create(POST, 3, Vector3(3.0, -1.0, 0.0), Vector3(3.0, 0.0, 0.0), 0.1, 0.1, true)
+	var members: Array[StructMember] = [beam, post, post2]
+	var solver := _make(members, _east_bank(3.0))
+	solver.solve(Vector3(0.0, 0.2, 0.0), 0.0)
+	check(post2.axial_load > 0.0, "post at the bank edge takes load, not the ground")

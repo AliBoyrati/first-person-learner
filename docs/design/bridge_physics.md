@@ -27,12 +27,31 @@ Y is up, the bridge spans along X, the river runs along Z.
 1. **Supports.** For each beam/plank the solver finds what it rests on:
    ground under it (tested every 0.25 m), driven posts under it, or beams
    crossing under it. Tolerance: surfaces within 0.05 m count as touching.
-2. **Does it stand?** A piece needs support, and its centre must lie between
-   its outermost supports, otherwise it tips and falls. A piece resting on
-   something that fell also falls.
-3. **Load path.** Each wheel's force lands on the top-most piece under it.
+   Pieces tilted more than 10° from horizontal (or vertical) are never
+   supported and never carry wheels. Positions and spans use the horizontal
+   length. Only beams support other pieces from below: **a plank never
+   supports anything (no plank-on-plank)**, and a driven post beats ground or
+   a beam when supports lie within 1 cm of each other.
+2. **Does it stand?** A piece needs support, and the centre of its weight
+   must lie between its outermost supports, otherwise it tips and falls. On a
+   **single support** it balances only if the centre of weight, including the
+   loads on it, is exactly over that support (1 mm slack). Under load the
+   rule is: **no support may lift off** (a negative reaction, uplift, means the
+   piece tips and falls). A piece resting on something that fell also falls.
+   Each piece reports why it is unsupported in `unsupported_reason`.
+   Exception: **planks are nailed** to the beams they lie on (`PLANKS_NAILED`,
+   or `solver.planks_nailed`). A plank resting only on beams never tips or lifts
+   off; its overhangs are still checked as cantilevers. Beams on posts or
+   ground can still tip.
+3. **Load path.** Each wheel's force lands on the top-most piece under it,
+   **provided the wheel is within 0.15 m of that piece's top surface**
+   (a wheel far below or above a deck is not carried).
+   **One wheel loads one plank** (the closest, if several overlap): planks do
+   not share a wheel.
    A wheel that is not over any standing piece is ignored (the cart falls
    there) and reported as an unsupported wheel.
+   A piece with only one support (or overhangs) is checked as a cantilever:
+   M = P·e + w·e²/2 on each side of the support, with e the overhang length.
    That piece is cut into spans between its supports. Each span passes its
    load to the supports at both ends (the lever rule), and those loads are
    passed on to the pieces below, down to the ground or a driven post.
@@ -51,7 +70,9 @@ Y is up, the bridge spans along X, the river runs along Z.
 
    b is the horizontal width, h the vertical depth. Because S grows with h²,
    **a beam on edge is twice as strong as the same beam flat** when h = 2b.
-5. **Break.** Utilization above 1.0 means the piece breaks. The cart then
+5. **Deflection** is an indicative midspan estimate (simply supported spans,
+   loads superposed); it is not used for breaking.
+6. **Break.** Utilization above 1.0 means the piece breaks. The cart then
    falls onto whatever is below, and the check repeats (progressive collapse).
 
 Worked example 1: 100 × 200 mm beam, 4 m span, 750 kg at mid-span.
@@ -67,12 +88,15 @@ Lesson: put the beams under the wheel tracks.
 
 ## Simplifications (on purpose)
 
-- Every span is **simply supported**. Continuity over middle supports is
-  ignored, which is conservative (real continuous beams are stronger).
+- Every span is **simply supported**. Ignoring continuity is conservative for
+  the sagging moment in a span, but it **underestimates interior support
+  reactions (up to 25 % for two equal spans)** and ignores hogging moments
+  over interior supports.
 - Point-load moment and own-weight moment are **added**, although their peaks
   are at slightly different places. Conservative.
-- Overhangs past the last support are treated as cantilevers (M = w·e²/2 + P·e);
-  the support takes the whole load (no uplift at the far support).
+- Overhangs past the outer supports are cantilevers (M = w·e²/2 + P·e). The
+  reactions come from the lever rule extended past the support; a negative
+  one means uplift, so the piece tips.
 - A span lying fully on one patch of ground does not bend.
 - Posts only carry compression. **No buckling or crushing check yet** (TODO).
 - No shear, bearing, joints, lateral/torsional buckling, moisture, creep,
@@ -83,9 +107,11 @@ Lesson: put the beams under the wheel tracks.
   parallel pieces do not support each other.
 - A piece is lost if it tips: its centre of mass must be between supports.
 - The 1.0 limit is the *characteristic* strength (the 5 % value from EN 338),
-  not a design value. Real design applies safety factors. `DESIGN_FACTOR`
-  (1/1.3 ≈ 0.77) is reserved for a future "would this pass a design check"
-  score; nothing uses it yet.
+  not a design value. `DESIGN_FACTOR` (1/1.3 ≈ 0.77) is only the material
+  partial factor γ_M = 1.3. A full EN 1995 design check also applies k_mod
+  (0.6 to 0.9) and load factors (1.35 / 1.5), which brings the allowed
+  utilization of the characteristic strength to about 0.4. It is reserved for
+  a future "would this pass a design check" score; nothing uses it yet.
 
 ## Tuning
 
@@ -97,8 +123,10 @@ Everything is a named constant:
 | `BREAK_FACTOR` | `structure_solver.gd` | utilization at which a piece breaks |
 | `DESIGN_FACTOR` | `structure_solver.gd` | future design-check threshold |
 | `VERTICAL_TOL`, `OVERLAP_TOL` | `structure_solver.gd` | how close counts as touching (m) |
+| `WHEEL_HEIGHT_TOL` | `structure_solver.gd` | wheel to deck top distance (m) |
+| `MAX_TILT_DEG` | `structure_solver.gd` | steepest beam/plank still accepted |
 | `GROUND_SAMPLE_STEP` | `structure_solver.gd` | ground test spacing (m) |
-| `CENTRE_TOL`, `MERGE_TOL`, `MIN_CROSS_SIN` | `structure_solver.gd` | tipping, merging, crossing |
+| `TIP_TOL`, `UPLIFT_REL`, `MERGE_TOL`, `MIN_CROSS_SIN` | `structure_solver.gd` | tipping, uplift, merging, crossing |
 
 To make the game easier, use a stronger material class (for example C30: f_m,k = 30 MPa, E = 12 GPa, 460 kg/m³).
 To make it more realistic, break pieces at `DESIGN_FACTOR` instead of
@@ -115,10 +143,20 @@ var result := solver.solve_loads(wheels)   # each: {"position": Vector3, "force"
 # result: max_utilization, critical_member_id, failed_ids, unsupported_ids,
 #         unsupported_wheels (indices into `wheels`), ground_reaction_n
 # solve(position, mass) is a single-point-load shortcut.
+#
+# Supports are cached. Call solver.mark_dirty() after moving, adding or
+# removing members or changing the ground (set_members/set_ground_check do it).
+# A solve takes about 0.25 ms for 100 members and 4 wheels.
 ```
 
 Per-piece results (`utilization`, `deflection`, `failed`, `supported`,
-`axial_load`) are written onto each `StructMember`. Build members with
+`unsupported_reason`, `axial_load`) are written onto each `StructMember`.
+
+**Failures are not latched.** Every solve starts from the intact bridge, so
+`failed` and `utilization` describe that solve only (the heaviest moment of
+the cart's trip is the one that matters). The game must remember a break, or
+use `latched_failed_ids` (returned in the result; accumulates until
+`solver.reset_failures()`). Build members with
 `StructMember.create(...)`, which computes the mass.
 
 ## Tests

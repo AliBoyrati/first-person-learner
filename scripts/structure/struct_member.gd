@@ -33,6 +33,8 @@ var deflection: float = 0.0
 var failed: bool = false
 ## True when the member has enough support to stay up.
 var supported: bool = false
+## Why the member is not supported ("" when it is). For feedback to the player.
+var unsupported_reason: String = ""
 ## Posts only: axial compression carried down into the ground, N.
 var axial_load: float = 0.0
 
