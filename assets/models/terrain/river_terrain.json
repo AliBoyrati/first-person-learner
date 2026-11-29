@@ -1,0 +1,11 @@
+{
+  "terrain_size_x": 70.0,
+  "terrain_size_y": 90.0,
+  "ground_level": 0.0,
+  "water_level": -0.5,
+  "bed_level": -1.1,
+  "water_width": 6.0,
+  "bank_top_width": 9.5,
+  "straight_half_length": 6.0,
+  "note": "Blender axes: X across the river, Y along it, Z up. In Godot (Y-up) Blender Y becomes -Z. River centre is x = 0 at the bridge."
+}
