@@ -26,3 +26,6 @@ jobs:
           if grep -E "ERROR|SCRIPT ERROR" godot.log; then
             echo "Godot reported errors"; exit 1
           fi
+
+      - name: Run unit tests
+        run: ./godot --headless --script tests/run_tests.gd
