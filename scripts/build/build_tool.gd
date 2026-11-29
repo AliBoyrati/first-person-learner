@@ -66,6 +66,12 @@ var _ghost: Node3D
 var _ghost_material: StandardMaterial3D
 var _aimed_hit: Dictionary = {}
 var _can_place: bool = false
+# What the ghost was last computed for. If it is the same, we skip the work.
+var _last_key: Array = []
+# One overlap query, reused every time (only the shape and position change).
+var _overlap_query: PhysicsShapeQueryParameters3D
+# Collision shapes by piece id: {shape: Shape3D, offset: Vector3}.
+var _overlap_shapes: Dictionary = {}
 
 
 func _ready() -> void:
@@ -75,6 +81,9 @@ func _ready() -> void:
 	_ghost_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_ghost_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_ghost_material.albedo_color = GHOST_OK
+	# The overlap test only cares about other pieces and the player.
+	_overlap_query = PhysicsShapeQueryParameters3D.new()
+	_overlap_query.collision_mask = Layers.PIECES | Layers.PLAYER
 	_rebuild_ghost()
 	changed.emit()
 
@@ -148,6 +157,9 @@ func set_build_enabled(enabled: bool) -> void:
 	if not enabled and _ghost != null:
 		_ghost.visible = false
 	_can_place = false
+	_aimed_hit = {}
+	_last_key = []
+	status_text = "" if enabled else "Test running"
 	changed.emit()
 
 
@@ -172,8 +184,17 @@ func _physics_process(_delta: float) -> void:
 	if _aimed_hit.is_empty():
 		_ghost.visible = false
 		_can_place = false
+		_last_key = []
 		_set_status("Aim at the ground or a piece (reach %d m)" % int(REACH))
 		return
+
+	# Same aim, same piece, same turn as last frame: nothing to recompute.
+	var key: Array = [_aimed_hit["position"], _aimed_hit["normal"],
+			(_aimed_hit["collider"] as Object).get_instance_id(), selected_index,
+			get_yaw_deg(), get_orientation(), post_top_offset]
+	if key == _last_key:
+		return
+	_last_key = key
 
 	var xform: Transform3D = compute_placement(
 			_aimed_hit["position"], _aimed_hit["normal"], _aimed_hit["collider"])
@@ -328,29 +349,31 @@ func get_block_reason(xform: Transform3D) -> String:
 ## We ignore the terrain on purpose: posts are SUPPOSED to be pushed into the
 ## ground, and a beam lying on a slope would otherwise often be "blocked".
 func _overlaps_something(id: String, xform: Transform3D) -> bool:
-	var size: Vector3 = PieceCatalog.get_size(id)
-	var shape: Shape3D
-	var offset := Vector3.ZERO
-	if PieceCatalog.get_kind(id) == PieceCatalog.Kind.POST:
-		var cylinder := CylinderShape3D.new()
-		cylinder.radius = size.x / 2.0 - OVERLAP_SHRINK / 2.0
-		cylinder.height = size.y - OVERLAP_SHRINK
-		shape = cylinder
-		offset = Vector3(0.0, size.y / 2.0, 0.0)
-	else:
-		var box := BoxShape3D.new()
-		box.size = size - Vector3.ONE * OVERLAP_SHRINK
-		shape = box
-
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = shape
-	query.transform = xform * Transform3D(Basis.IDENTITY, offset)
-	var hits: Array[Dictionary] = get_world_3d().direct_space_state.intersect_shape(query, 16)
+	if not _overlap_shapes.has(id):
+		_overlap_shapes[id] = _make_overlap_shape(id)
+	var entry: Dictionary = _overlap_shapes[id]
+	_overlap_query.shape = entry["shape"]
+	_overlap_query.transform = xform * Transform3D(Basis.IDENTITY, entry["offset"])
+	var hits: Array[Dictionary] = get_world_3d().direct_space_state.intersect_shape(_overlap_query, 16)
 	for hit: Dictionary in hits:
 		var collider: Object = hit["collider"]
 		if collider is BuildPiece or collider is Player:
 			return true
 	return false
+
+
+## The (slightly shrunk) shape used to test a piece for overlaps, made once
+## per piece id. Returns {shape, offset}.
+func _make_overlap_shape(id: String) -> Dictionary:
+	var size: Vector3 = PieceCatalog.get_size(id)
+	if PieceCatalog.get_kind(id) == PieceCatalog.Kind.POST:
+		var cylinder := CylinderShape3D.new()
+		cylinder.radius = size.x / 2.0 - OVERLAP_SHRINK / 2.0
+		cylinder.height = size.y - OVERLAP_SHRINK
+		return {"shape": cylinder, "offset": Vector3(0.0, size.y / 2.0, 0.0)}
+	var box := BoxShape3D.new()
+	box.size = size - Vector3.ONE * OVERLAP_SHRINK
+	return {"shape": box, "offset": Vector3.ZERO}
 
 
 # --------------------------------------------------- place and remove ------
@@ -359,8 +382,15 @@ func _overlaps_something(id: String, xform: Transform3D) -> bool:
 func place_current() -> void:
 	if _aimed_hit.is_empty() or not _can_place:
 		return
+	var collider: Object = _aimed_hit["collider"]
+	if not is_instance_valid(collider):
+		return
+	# Check again with the CURRENT aim, turn and flip: the player may have
+	# pressed R or F since the ghost was last updated.
 	var xform: Transform3D = compute_placement(
-			_aimed_hit["position"], _aimed_hit["normal"], _aimed_hit["collider"])
+			_aimed_hit["position"], _aimed_hit["normal"], collider)
+	if not get_block_reason(xform).is_empty() or _aimed_hit["normal"].y <= MIN_UP_NORMAL:
+		return
 	var depth: float = 0.0
 	if PieceCatalog.get_kind(get_selected_id()) == PieceCatalog.Kind.POST:
 		depth = last_post_embed
@@ -382,6 +412,7 @@ func place_piece_at(piece_id: String, position: Vector3, yaw_deg: float,
 		basis = basis * Basis(Vector3.RIGHT, PI / 2.0)
 	piece.global_transform = Transform3D(basis, position)
 	inventory[piece_id] -= 1
+	_last_key = []  # the world changed: recompute the ghost
 	changed.emit()
 	pieces_changed.emit()
 	return piece
@@ -389,13 +420,25 @@ func place_piece_at(piece_id: String, position: Vector3, yaw_deg: float,
 
 ## Remove the piece we are aiming at and give it back to the inventory.
 func remove_aimed() -> void:
-	var piece := _aimed_hit.get("collider") as BuildPiece
-	if piece != null:
-		remove_piece(piece)
+	var collider: Object = _aimed_hit.get("collider")
+	if collider != null and is_instance_valid(collider) and collider is BuildPiece:
+		remove_piece(collider as BuildPiece)
 
 
-func remove_piece(piece: BuildPiece) -> void:
+## `removed` is a Variant so that passing a piece that was already freed
+## is harmless (a typed BuildPiece parameter would make GDScript raise an error).
+func remove_piece(removed: Variant) -> void:
+	# Removing twice (or removing something already gone) must do nothing.
+	if not is_instance_valid(removed) or not removed is BuildPiece:
+		return
+	var piece: BuildPiece = removed
+	if piece.get_parent() == null:
+		return
 	inventory[piece.piece_id] += 1
+	# The aimed piece is going away: forget it so nothing uses it again.
+	_aimed_hit = {}
+	_can_place = false
+	_last_key = []
 	# Take it out of the tree at once so queries stop seeing it this frame.
 	piece.get_parent().remove_child(piece)
 	piece.queue_free()

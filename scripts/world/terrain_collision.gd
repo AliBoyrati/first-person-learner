@@ -23,7 +23,7 @@ func _ready() -> void:
 	body.name = "TerrainBody"
 	# Layer 1 = "terrain" (see project.godot). The group lets the bridge test
 	# tell the ground apart from other things that are also on layer 1.
-	body.collision_layer = 1
+	body.collision_layer = Layers.TERRAIN
 	body.collision_mask = 0
 	body.add_to_group("terrain")
 	add_child(body)

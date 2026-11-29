@@ -10,6 +10,14 @@ extends CanvasLayer
 @onready var _depth_label: Label = %DepthLabel
 @onready var _stock_label: Label = %StockLabel
 @onready var _status_label: Label = %StatusLabel
+@onready var _help_label: Label = %HelpLabel
+@onready var _panel: Control = $Panel
+
+## Short names for the compact stock line.
+const SHORT_NAMES: Dictionary = {
+	"beam_2m": "2m beam", "beam_3m": "3m beam", "beam_4m": "4m beam",
+	"beam_6m": "6m beam", "plank": "plank", "post": "post",
+}
 
 
 func _ready() -> void:
@@ -20,7 +28,15 @@ func _ready() -> void:
 	_refresh()
 
 
+## H shows or hides the key list.
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("toggle_help"):
+		_help_label.visible = not _help_label.visible
+
+
 func _refresh() -> void:
+	# While a test runs (or shows its result) the build panel is out of the way.
+	_panel.visible = build_tool.build_enabled
 	var id: String = build_tool.get_selected_id()
 	var kind: PieceCatalog.Kind = PieceCatalog.get_kind(id)
 	_piece_label.text = "%s   (x%d left)" % [
@@ -45,6 +61,6 @@ func _refresh() -> void:
 	var parts: PackedStringArray = []
 	for i: int in PieceCatalog.ORDER.size():
 		var other: String = PieceCatalog.ORDER[i]
-		parts.append("%d %s: %d" % [i + 1, PieceCatalog.get_display_name(other), build_tool.inventory[other]])
-	_stock_label.text = "   ".join(parts)
+		parts.append("%d %s x%d" % [i + 1, SHORT_NAMES[other], build_tool.inventory[other]])
+	_stock_label.text = "  ".join(parts)
 	_status_label.text = build_tool.status_text

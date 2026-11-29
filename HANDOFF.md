@@ -9,17 +9,13 @@ Build the first "First Person Learner" mission: a bridge over a river between tw
 - Step 3: Blender 5.3 at /Applications/Blender.app; MCP `mcp-for-blender` registered for Claude Code; add-on enabled, connection tested.
 
 ## In progress
-- Committed: 2cd5fef asset pipeline (bridge parts, terrain), 894189f player + mission world (scenes/missions/bridge/bridge_mission.tscn is main scene).
-- 4c village (tools/blender_scripts/village.py, rocks.py → assets/models/village/): building.
-- 5c structural solver (scripts/structure/, tests/run_tests.gd, docs/design/bridge_physics.md): building. C24 timber (EN 338: f_m,k 24 MPa, E 11 GPa, 420 kg/m3), simply supported spans between supports, load path plank → beam → post/ground.
-- 5b build tool (scripts/build/, scenes/build/): building. Keys 1-6 select, R rotate, F flip tall/flat, wheel post depth, E/click place, right click/X remove.
-- Gemini (agy) can't run headless; Fable needs paid credits. Second reviewer = Opus's own checks.
+- All core features committed and pushed (latest 362155d): assets, player, world + villages, placement tool, solver (25 tests, CI), test run (cart, bending, collapse, result panel, F9/F10 demos).
+- Running: full gameplay review (reviewer); ox cart Blender asset (tools/blender_scripts/cart.py → assets/models/cart/ox_cart.glb, wheels separate objects).
 
 ## Next steps
-1. Review + commit village; place villages in the mission scene (VillageWest/East).
-2. Review + commit solver and build tool.
-3. 5d: test run — 1500 kg ox cart (RigidBody3D) crosses at ~0.8 m/s; solver each physics frame; beam bend shader (exaggerated, labelled); failed beam → two falling RigidBody3D halves; unsupported pieces unfreeze; result panel (held / failed, max utilization, critical piece). Test button: key Enter + physical button on the bank.
-4. Final review, README "how to play", push.
+1. Polish round from review + screenshots: hide build HUD during test/result, shrink key list, de-duplicate "R: reset" on result panel, wording "overloaded (over 100%)", swap primitive cart for ox_cart.glb (spin wheels).
+2. README: how to play, controls, the engineering behind it; screenshot in docs/.
+3. Final checks (tests, headless, screenshots), commit, push.
 
 ## Decisions
 - River 6 m wide, shallow; posts in riverbed as mid supports.

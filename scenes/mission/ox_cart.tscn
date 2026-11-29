@@ -1,6 +1,7 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/mission/ox_cart.gd" id="1_cart"]
+[ext_resource type="PackedScene" path="res://assets/models/cart/ox_cart.glb" id="2_model"]
 
 [sub_resource type="PhysicsMaterial" id="Mat_cart"]
 friction = 0.0
@@ -8,25 +9,9 @@ friction = 0.0
 [sub_resource type="BoxShape3D" id="Box_bed"]
 size = Vector3(2, 0.4, 1.4)
 
-[sub_resource type="BoxMesh" id="BoxMesh_bed"]
-size = Vector3(2, 0.4, 1.4)
-
 [sub_resource type="CylinderShape3D" id="Cyl_wheel"]
 height = 0.12
 radius = 0.5
-
-[sub_resource type="CylinderMesh" id="CylMesh_wheel"]
-top_radius = 0.5
-bottom_radius = 0.5
-height = 0.12
-radial_segments = 16
-
-[sub_resource type="BoxMesh" id="BoxMesh_spoke"]
-size = Vector3(0.06, 0.9, 0.14)
-
-[sub_resource type="StandardMaterial3D" id="Mat_wood"]
-albedo_color = Color(0.5, 0.33, 0.18, 1)
-roughness = 0.9
 
 [node name="OxCart" type="RigidBody3D"]
 mass = 1500.0
@@ -38,11 +23,6 @@ script = ExtResource("1_cart")
 [node name="BedShape" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
 shape = SubResource("Box_bed")
-
-[node name="BedMesh" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
-mesh = SubResource("BoxMesh_bed")
-surface_material_override/0 = SubResource("Mat_wood")
 
 [node name="ShapeRL" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -0.75, 0, -0.6)
@@ -60,54 +40,5 @@ shape = SubResource("Cyl_wheel")
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0.75, 0, 0.6)
 shape = SubResource("Cyl_wheel")
 
-[node name="WheelRL" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0, -0.6)
-
-[node name="Spin" type="Node3D" parent="WheelRL"]
-
-[node name="Rim" type="MeshInstance3D" parent="WheelRL/Spin"]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
-mesh = SubResource("CylMesh_wheel")
-surface_material_override/0 = SubResource("Mat_wood")
-
-[node name="Spoke" type="MeshInstance3D" parent="WheelRL/Spin"]
-mesh = SubResource("BoxMesh_spoke")
-
-[node name="WheelRR" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0, 0.6)
-
-[node name="Spin" type="Node3D" parent="WheelRR"]
-
-[node name="Rim" type="MeshInstance3D" parent="WheelRR/Spin"]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
-mesh = SubResource("CylMesh_wheel")
-surface_material_override/0 = SubResource("Mat_wood")
-
-[node name="Spoke" type="MeshInstance3D" parent="WheelRR/Spin"]
-mesh = SubResource("BoxMesh_spoke")
-
-[node name="WheelFL" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0, -0.6)
-
-[node name="Spin" type="Node3D" parent="WheelFL"]
-
-[node name="Rim" type="MeshInstance3D" parent="WheelFL/Spin"]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
-mesh = SubResource("CylMesh_wheel")
-surface_material_override/0 = SubResource("Mat_wood")
-
-[node name="Spoke" type="MeshInstance3D" parent="WheelFL/Spin"]
-mesh = SubResource("BoxMesh_spoke")
-
-[node name="WheelFR" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0, 0.6)
-
-[node name="Spin" type="Node3D" parent="WheelFR"]
-
-[node name="Rim" type="MeshInstance3D" parent="WheelFR/Spin"]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
-mesh = SubResource("CylMesh_wheel")
-surface_material_override/0 = SubResource("Mat_wood")
-
-[node name="Spoke" type="MeshInstance3D" parent="WheelFR/Spin"]
-mesh = SubResource("BoxMesh_spoke")
+[node name="Model" parent="." instance=ExtResource("2_model")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)

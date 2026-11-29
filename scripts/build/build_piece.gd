@@ -17,11 +17,6 @@ extends RigidBody3D
 const TALL: String = "tall"
 const FLAT: String = "flat"
 
-## Collision layers (named in project.godot): 1 terrain, 2 pieces, 3 cart, 4 player.
-const LAYER_PIECES: int = 2
-## A piece collides with terrain (1), other pieces (2), the cart (4) and the player (8).
-const MASK_PIECES: int = 1 | 2 | 4 | 8
-
 ## Which piece this is, e.g. "beam_4m" (see PieceCatalog).
 var piece_id: String = ""
 var kind: PieceCatalog.Kind = PieceCatalog.Kind.BEAM
@@ -40,8 +35,8 @@ func setup(p_piece_id: String, p_orientation: String = TALL) -> void:
 	# Frozen static: the piece does not fall or move, but still blocks the player.
 	freeze = true
 	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
-	collision_layer = LAYER_PIECES
-	collision_mask = MASK_PIECES
+	collision_layer = Layers.PIECES
+	collision_mask = Layers.MASK_PIECES
 	add_to_group("build_pieces")
 
 	var size: Vector3 = PieceCatalog.get_size(piece_id)

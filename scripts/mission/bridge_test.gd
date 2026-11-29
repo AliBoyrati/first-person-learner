@@ -45,11 +45,6 @@ const TIMEOUT: float = 40.0
 const OUTCOME_DELAY: float = 2.5
 ## Bending is drawn this many times bigger than it really is.
 const EXAGGERATION: float = 20.0
-## Run the solver every N-th physics frame (1 = every frame).
-const SOLVE_EVERY: int = 1
-## Cart start height of the demo designs: the bank surface, m.
-const DECK_Y: float = 0.0
-const LAYER_TERRAIN: int = 1
 
 @export var build_tool: BuildTool
 @export var player: Player
@@ -77,13 +72,15 @@ var solver_runs: int = 0
 
 var _solver: StructureSolver
 var _members: Array[StructMember] = []
+var _member_by_id: Dictionary = {}  # member id -> StructMember
 var _piece_by_id: Dictionary = {}  # member id -> BuildPiece
 var _saved_transforms: Dictionary = {}  # BuildPiece -> Transform3D
 var _broken: Dictionary = {}  # BuildPiece -> true (replaced by halves)
 var _debris: Node3D
 var _bend_materials: Dictionary = {}  # piece id -> ShaderMaterial
 var _height_cache: Dictionary = {}  # Vector2i -> terrain height
-var _frame: int = 0
+var _meshes: Dictionary = {}  # BuildPiece -> Array[MeshInstance3D], found once
+var _last_bend: Dictionary = {}  # BuildPiece -> Vector3(deflection, drop, utilization)
 var _failure_message: String = ""
 var _outcome_known: bool = false
 var _outcome_timer: float = 0.0
@@ -103,7 +100,16 @@ func _ready() -> void:
 
 ## _input runs before the BuildTool's input, so the red button can take "E"
 ## before the tool would try to place a piece.
+##
+## Keys: Enter, F9 and F10 only work while building. R is "rotate" while
+## building, but "reset" while the result panel shows (project.godot gives the
+## same key to both actions; the state decides which one acts). Backspace
+## stops a running test.
 func _input(event: InputEvent) -> void:
+	# Typing into a text box must not trigger game keys.
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	if focused is LineEdit or focused is TextEdit:
+		return
 	if event.is_action_pressed("toggle_stress_view"):
 		set_stress_view(not stress_view)
 	elif state == State.BUILDING:
@@ -116,7 +122,10 @@ func _input(event: InputEvent) -> void:
 		elif event.is_action_pressed("interact") and _aiming_at_button():
 			start_test()
 			get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("reset_test"):
+	elif state == State.RUNNING and event.is_action_pressed("abort_test"):
+		reset()
+		get_viewport().set_input_as_handled()
+	elif state == State.FINISHED and event.is_action_pressed("reset_test"):
 		reset()
 		get_viewport().set_input_as_handled()
 
@@ -138,17 +147,19 @@ func start_test() -> void:
 	_broken.clear()
 	_failure_message = ""
 	_outcome_known = false
+	_meshes.clear()
+	_last_bend.clear()
 	peak_utilization = 0.0
 	peak_description = ""
 	current_utilization = 0.0
 	elapsed = 0.0
-	_frame = 0
 	solver_ms_total = 0.0
 	solver_ms_max = 0.0
 	solver_runs = 0
 
 	for piece: BuildPiece in build_tool.get_pieces():
 		_saved_transforms[piece] = piece.global_transform
+		_meshes[piece] = _find_meshes(piece)
 		_apply_bend_material(piece)
 	_rebuild_solver()
 
@@ -170,17 +181,20 @@ func reset() -> void:
 		child.queue_free()
 	for piece: BuildPiece in _saved_transforms:
 		piece.visible = true
-		piece.collision_layer = BuildPiece.LAYER_PIECES
-		piece.collision_mask = BuildPiece.MASK_PIECES
+		piece.collision_layer = Layers.PIECES
+		piece.collision_mask = Layers.MASK_PIECES
 		piece.freeze = true
 		piece.linear_velocity = Vector3.ZERO
 		piece.angular_velocity = Vector3.ZERO
 		piece.global_transform = _saved_transforms[piece]
-		for mesh: MeshInstance3D in _meshes_of(piece):
+		for mesh: MeshInstance3D in _meshes[piece]:
 			mesh.material_override = null
 	_saved_transforms.clear()
+	_meshes.clear()
+	_last_bend.clear()
 	_broken.clear()
 	_members.clear()
+	_member_by_id.clear()
 	_piece_by_id.clear()
 	_outcome_known = false
 	state = State.BUILDING
@@ -202,12 +216,15 @@ func set_stress_view(on: bool) -> void:
 ## supports ONCE. Pieces with no support are let go (they fall).
 func _rebuild_solver() -> void:
 	_members.clear()
+	_member_by_id.clear()
 	_piece_by_id.clear()
 	var next_id: int = 0
 	for piece: BuildPiece in _saved_transforms:
 		if _broken.has(piece) or not piece.freeze:
 			continue
-		_members.append(piece.to_member(next_id))
+		var member: StructMember = piece.to_member(next_id)
+		_members.append(member)
+		_member_by_id[next_id] = member
 		_piece_by_id[next_id] = piece
 		next_id += 1
 	_solver = StructureSolver.new()
@@ -247,7 +264,7 @@ func _terrain_height(x: float, z: float) -> float:
 		return _height_cache[key]
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var query := PhysicsRayQueryParameters3D.create(
-			Vector3(x, 20.0, z), Vector3(x, -20.0, z), LAYER_TERRAIN)
+			Vector3(x, 20.0, z), Vector3(x, -20.0, z), Layers.TERRAIN)
 	var ignore: Array[RID] = []
 	var height: float = -INF
 	for attempt: int in 4:
@@ -269,7 +286,6 @@ func _physics_process(delta: float) -> void:
 	if state != State.RUNNING:
 		return
 	elapsed += delta
-	_frame += 1
 
 	if _outcome_known:
 		_outcome_timer -= delta
@@ -277,8 +293,7 @@ func _physics_process(delta: float) -> void:
 			_finish(_outcome_success, _outcome_message)
 		return
 
-	if _frame % SOLVE_EVERY == 0:
-		_solve_frame()
+	_solve_frame()
 	if not _outcome_known:
 		_check_end_conditions()
 
@@ -306,19 +321,17 @@ func _solve_frame() -> void:
 	_show_bending()
 
 
-## The cart's four wheel loads, but only for wheels that are on a BuildPiece.
-## CartLoads lists wheels in the same order as OxCart (rear-left, rear-right,
-## front-left, front-right) when the cart heads along +X.
+## One load per wheel that is on a BuildPiece, each at that wheel's own spot:
+## the wheel's X and Z, and the height of the surface it touches (the solver
+## checks that the load is at deck height). Wheels on the ground carry nothing
+## the bridge needs to know about.
 func _bridge_wheel_loads() -> Array[Dictionary]:
-	# CartLoads wants the height where the wheels touch (the solver checks it).
-	var contact: Vector3 = cart.global_position + Vector3.DOWN * OxCart.WHEEL_RADIUS
-	var all_loads: Array[Dictionary] = CartLoads.wheel_loads(
-			contact, cart.global_basis.x, CART_MASS)
-	var colliders: Array[Object] = cart.get_wheel_colliders()
+	var force: float = CART_MASS * Timber.GRAVITY / 4.0
 	var loads: Array[Dictionary] = []
-	for i: int in all_loads.size():
-		if colliders[i] is BuildPiece:
-			loads.append(all_loads[i])
+	var hits: Array[Dictionary] = cart.get_wheel_hits()
+	for i: int in hits.size():
+		if hits[i]["collider"] is BuildPiece:
+			loads.append({"position": hits[i]["position"], "force": force})
 	return loads
 
 
@@ -334,7 +347,7 @@ func _handle_failures(failed_ids: Array) -> void:
 	# The piece with the highest stress explains the failure to the player.
 	var worst: StructMember
 	for id: int in failed_ids:
-		var member: StructMember = _members[id]
+		var member: StructMember = _member_by_id[id]
 		if worst == null or member.utilization > worst.utilization:
 			worst = member
 		var piece: BuildPiece = _piece_by_id[id]
@@ -344,7 +357,7 @@ func _handle_failures(failed_ids: Array) -> void:
 			_break_in_two(piece)
 			_broken[piece] = true
 	if _failure_message.is_empty():
-		_failure_message = _failure_text(_piece_by_id[worst.id], worst.utilization)
+		_failure_message = _failure_text(_piece_by_id[worst.id])
 	_begin_outcome(false, _failure_message)
 
 
@@ -359,8 +372,8 @@ func _break_in_two(piece: BuildPiece) -> void:
 	var glb: PackedScene = load(PieceCatalog.get_glb_path(piece.piece_id))
 	for side: float in [-1.0, 1.0]:
 		var half := RigidBody3D.new()
-		half.collision_layer = BuildPiece.LAYER_PIECES
-		half.collision_mask = BuildPiece.MASK_PIECES
+		half.collision_layer = Layers.PIECES
+		half.collision_mask = Layers.MASK_PIECES
 		half.mass = piece.mass * 0.5
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
@@ -393,10 +406,8 @@ func _check_end_conditions() -> void:
 
 
 func _begin_outcome(success: bool, message: String) -> void:
-	if _outcome_known and not success:
-		# Keep the first failure message (it names the piece that broke first).
-		_outcome_success = false
-		return
+	if _outcome_known:
+		return  # the first outcome (and its message) stands
 	_outcome_known = true
 	_outcome_success = success
 	_outcome_message = message
@@ -420,11 +431,13 @@ func _finish(success: bool, message: String) -> void:
 func _describe_short(piece: BuildPiece) -> String:
 	if piece.kind == PieceCatalog.Kind.PLANK:
 		return "plank"
-	var length: int = roundi(PieceCatalog.get_size(piece.piece_id).x)
-	return "%s %d m, %s" % ["beam" if piece.kind == PieceCatalog.Kind.BEAM else "post", length, piece.orientation]
+	if piece.kind == PieceCatalog.Kind.POST:
+		# A post is upright: its "length" is its height.
+		return "post, %.1f m high" % PieceCatalog.get_size(piece.piece_id).y
+	return "beam %d m, %s" % [roundi(PieceCatalog.get_size(piece.piece_id).x), piece.orientation]
 
 
-func _failure_text(piece: BuildPiece, utilization: float) -> String:
+func _failure_text(piece: BuildPiece) -> String:
 	var length: int = roundi(PieceCatalog.get_size(piece.piece_id).x)
 	var what: String = "a plank"
 	var tips: PackedStringArray = []
@@ -441,13 +454,14 @@ func _failure_text(piece: BuildPiece, utilization: float) -> String:
 	else:
 		what = "a post"
 		tips.append("drive posts at least 0.5 m into the ground")
-	return "The bridge failed: %s broke at %d%% of its strength. Tip: %s." % [
-			what, roundi(utilization * 100.0), "; ".join(tips)]
+	return "The bridge failed: %s was overloaded (over 100%% of its strength) and snapped. Tip: %s." % [
+			what, "; ".join(tips)]
 
 
 # ------------------------------------------------------------- visuals -----
 
-func _meshes_of(piece: BuildPiece) -> Array[MeshInstance3D]:
+## The piece's meshes (searched once at the start of a test, then reused).
+func _find_meshes(piece: BuildPiece) -> Array[MeshInstance3D]:
 	var result: Array[MeshInstance3D] = []
 	var visual: Node = piece.get_node_or_null("Visual")
 	if visual != null:
@@ -461,13 +475,14 @@ func _meshes_of(piece: BuildPiece) -> Array[MeshInstance3D]:
 func _apply_bend_material(piece: BuildPiece) -> void:
 	if piece.kind == PieceCatalog.Kind.POST:
 		return
-	for mesh: MeshInstance3D in _meshes_of(piece):
+	for mesh: MeshInstance3D in _meshes[piece]:
 		if not _bend_materials.has(piece.piece_id):
 			var source := mesh.get_active_material(0) as StandardMaterial3D
 			_bend_materials[piece.piece_id] = _make_bend_material(source)
 		mesh.material_override = _bend_materials[piece.piece_id]
 		mesh.set_instance_shader_parameter(
 				"member_length", PieceCatalog.get_size(piece.piece_id).x)
+	_last_bend.erase(piece)
 	_set_bend(piece, 0.0, 0.0, 0.0)
 
 
@@ -491,7 +506,13 @@ func _make_bend_material(source: StandardMaterial3D) -> ShaderMaterial:
 func _set_bend(piece: BuildPiece, deflection: float, drop: float, utilization: float) -> void:
 	if piece.kind == PieceCatalog.Kind.POST:
 		return
-	for mesh: MeshInstance3D in _meshes_of(piece):
+	# Only talk to the renderer when a number really changed.
+	var now := Vector3(deflection, drop, utilization)
+	var before: Vector3 = _last_bend.get(piece, Vector3(INF, INF, INF))
+	if now.is_equal_approx(before):
+		return
+	_last_bend[piece] = now
+	for mesh: MeshInstance3D in _meshes[piece]:
 		mesh.set_instance_shader_parameter("deflection", deflection)
 		mesh.set_instance_shader_parameter("drop", drop)
 		mesh.set_instance_shader_parameter("utilization", utilization)
@@ -548,15 +569,17 @@ func load_demo(good: bool) -> void:
 		# Planks across both beams, every 0.2 m. Their length runs along Z.
 		for i: int in 40:
 			var x: float = -3.9 + 0.2 * float(i)
-			build_tool.place_piece_at("plank", Vector3(x, DECK_Y + 0.22, 0.0), 90.0, BuildPiece.TALL)
+			build_tool.place_piece_at("plank", Vector3(x, build_tool.deck_level + 0.22, 0.0), 90.0, BuildPiece.TALL)
 
 
 ## Beams on posts at x = -1.5 and +1.5: 4 m + 3 m + 4 m, end to end.
 ## Each beam rests on the bank or on a post. Tall side up.
 func _place_good_design(z: float) -> void:
+	var deck: float = build_tool.deck_level  # height of the bank surface
+	var post_bottom: float = deck - PieceCatalog.get_size("post").y
 	for post_x: float in [-1.5, 1.5]:
-		build_tool.place_piece_at("post", Vector3(post_x, DECK_Y - 2.5, z), 0.0, BuildPiece.TALL, 1.4)
-	var y: float = DECK_Y + 0.1  # a tall beam is 0.2 m high: centre 0.1 m up
+		build_tool.place_piece_at("post", Vector3(post_x, post_bottom, z), 0.0, BuildPiece.TALL, 1.4)
+	var y: float = deck + 0.1  # a tall beam is 0.2 m high: centre 0.1 m up
 	build_tool.place_piece_at("beam_4m", Vector3(-3.5, y, z), 0.0, BuildPiece.TALL)
 	build_tool.place_piece_at("beam_3m", Vector3(0.0, y, z), 0.0, BuildPiece.TALL)
 	build_tool.place_piece_at("beam_4m", Vector3(3.5, y, z), 0.0, BuildPiece.TALL)
@@ -564,7 +587,9 @@ func _place_good_design(z: float) -> void:
 
 ## A weak design: a long beam laid flat with one post far from the bank.
 func _place_bad_design(z: float) -> void:
-	build_tool.place_piece_at("post", Vector3(1.2, DECK_Y - 2.5, z), 0.0, BuildPiece.TALL, 1.4)
-	var y: float = DECK_Y + 0.05  # a flat beam is 0.1 m high
+	var deck: float = build_tool.deck_level
+	var post_bottom: float = deck - PieceCatalog.get_size("post").y
+	build_tool.place_piece_at("post", Vector3(1.2, post_bottom, z), 0.0, BuildPiece.TALL, 1.4)
+	var y: float = deck + 0.05  # a flat beam is 0.1 m high
 	build_tool.place_piece_at("beam_6m", Vector3(-1.8, y, z), 0.0, BuildPiece.FLAT)
 	build_tool.place_piece_at("beam_4m", Vector3(3.2, y, z), 0.0, BuildPiece.FLAT)
